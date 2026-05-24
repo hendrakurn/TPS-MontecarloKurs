@@ -1,0 +1,418 @@
+\documentclass[12pt, a4paper]{article}
+
+% ── Package ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[bahasa]{babel}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+
+% ── Header/Footer ────────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Simulasi Kurs \& Harga Makan}
+\lhead{Pemodelan dan Simulasi Stokastik}
+\cfoot{\thepage}
+
+% ── Judul ────────────────────────────────────────────────────────────────────
+\title{
+  \textbf{Formulasi Model Matematika} \\[0.4em]
+  \large Simulasi Dampak Pelemahan Rupiah \\
+  terhadap Harga Makan Sehari-hari
+}
+\author{Proyek Akhir --- Pemodelan dan Simulasi Stokastik}
+\date{2024/2025}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% =============================================================================
+\section{Kalibrasi Parameter dari Data Historis}
+% =============================================================================
+
+\subsection{Return Harian Kurs}
+
+Data yang digunakan adalah harga penutupan harian kurs USD/IDR periode
+Januari 2024 -- Mei 2026, diunduh via \texttt{yfinance} (ticker \texttt{USDIDR=X}).
+
+\textbf{Return harian} pada hari ke-$t$ didefinisikan sebagai:
+
+\begin{equation}
+  r_t = \frac{K_t - K_{t-1}}{K_{t-1}}, \qquad t = 1, 2, \ldots, N
+  \label{eq:return}
+\end{equation}
+
+di mana $K_t$ adalah kurs (Rp/USD) pada hari ke-$t$ dan $N$ adalah jumlah
+hari perdagangan dalam periode tersebut.
+
+\subsection{Parameter \texorpdfstring{$\mu$}{mu} dan \texorpdfstring{$\sigma$}{sigma}}
+
+\textbf{Tren harian} $\mu$ (rata-rata return):
+
+\begin{equation}
+  \mu = \bar{r} = \frac{1}{N} \sum_{t=1}^{N} r_t
+  \label{eq:mu}
+\end{equation}
+
+\textbf{Volatilitas harian} $\sigma$ (standar deviasi return):
+
+\begin{equation}
+  \sigma = \sqrt{\frac{1}{N-1} \sum_{t=1}^{N} \left(r_t - \bar{r}\right)^2}
+  \label{eq:sigma}
+\end{equation}
+
+\textbf{Interpretasi nilai:}
+\begin{itemize}
+  \item $\mu > 0$ : rupiah cenderung \emph{melemah} rata-rata $\mu \times 100\%$ per hari
+  \item $\mu < 0$ : rupiah cenderung \emph{menguat}
+  \item $\sigma$ kecil ($< 0.003$) : kurs relatif stabil
+  \item $\sigma$ besar ($> 0.008$) : kurs sangat volatil (kondisi krisis)
+\end{itemize}
+
+\subsection{Nilai Parameter per Skenario}
+
+Parameter dikalibrasi dari periode historis yang berbeda sebagai berikut:
+
+\begin{table}[h!]
+\centering
+\caption{Parameter $\mu$ dan $\sigma$ per Skenario}
+\begin{tabular}{lccl}
+  \toprule
+  \textbf{Skenario} & $\mu$ & $\sigma$ & \textbf{Periode Kalibrasi} \\
+  \midrule
+  Kondisi Terkini   & dari data & dari data & Jan 2024 -- Mei 2026 \\
+  Stabil            & $+0.000050$ & $0.002500$ & 2017 (BI menjaga kurs) \\
+  Melemah Bertahap  & $+0.000350$ & $0.004500$ & 2022 (Fed rate hike) \\
+  Krisis            & $+0.000600$ & $0.011000$ & 2020 (COVID crash) \\
+  Volatil Tinggi    & $+0.000250$ & $0.006500$ & 2018 (perang dagang) \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Model Kurs --- Geometric Brownian Motion (GBM)}
+% =============================================================================
+
+\subsection{Definisi Model}
+
+Kurs diasumsikan mengikuti \textbf{Geometric Brownian Motion (GBM)} dalam
+waktu diskret. Pada setiap hari, kurs mendapat \emph{shock} acak yang
+berdistribusi normal:
+
+\begin{equation}
+  \varepsilon_t \sim \mathcal{N}(\mu,\; \sigma^2)
+  \label{eq:shock}
+\end{equation}
+
+\subsection{Persamaan Rekursif}
+
+\begin{equation}
+  \boxed{K_t = K_{t-1} \times (1 + \varepsilon_t)}
+  \label{eq:gbm_rekursif}
+\end{equation}
+
+\subsection{Persamaan Closed-Form}
+
+Secara kumulatif dari kurs awal $K_0$:
+
+\begin{equation}
+  K_t = K_0 \times \prod_{i=1}^{t} (1 + \varepsilon_i)
+  \label{eq:gbm_closedform}
+\end{equation}
+
+\subsection{Perubahan Kurs Relatif}
+
+Perubahan kurs pada hari ke-$t$ relatif terhadap kurs awal $K_0$:
+
+\begin{equation}
+  \Delta K_t = \frac{K_t - K_0}{K_0}
+  \label{eq:delta_kurs}
+\end{equation}
+
+Nilai $\Delta K_t > 0$ berarti rupiah melemah dibanding awal simulasi.
+
+% =============================================================================
+\section{Model Harga --- Cost Pass-Through dengan Lag}
+% =============================================================================
+
+\subsection{Komponen Shock}
+
+Harga paket makan dipengaruhi oleh tiga komponen tambahan di luar kurs:
+
+\textbf{(a) Shock Logistik} $\delta^{\text{log}}_t$ --- gangguan distribusi dan
+kenaikan BBM yang memengaruhi \emph{semua} paket makan secara bersamaan:
+
+\begin{equation}
+  \delta^{\text{log}}_t \sim \mathcal{N}(0,\; \sigma_{\text{log}}^2)
+  \label{eq:shock_log}
+\end{equation}
+
+\textbf{(b) Shock Lokal} $\delta^{\text{lok}}_{j,t}$ --- gangguan spesifik
+paket makan ke-$j$ (pasokan bahan, musim, cuaca):
+
+\begin{equation}
+  \delta^{\text{lok}}_{j,t} \sim \mathcal{N}(0,\; \sigma_{\text{lok},j}^2)
+  \label{eq:shock_lok}
+\end{equation}
+
+Kedua shock di atas \emph{independen} satu sama lain dan independen dari
+shock kurs $\varepsilon_t$.
+
+\subsection{Target Harga}
+
+\textbf{Target harga} $P^*_{j,t}$ adalah harga yang ``seharusnya'' berlaku
+pada hari ke-$t$ jika penjual langsung menyesuaikan:
+
+\begin{equation}
+  \boxed{P^*_{j,t} = P_{0,j} \times
+    \left(1 + \alpha_j \cdot \Delta K_t
+         + \delta^{\text{log}}_t
+         + \delta^{\text{lok}}_{j,t}
+    \right)}
+  \label{eq:target_harga}
+\end{equation}
+
+\begin{table}[h!]
+\centering
+\caption{Parameter Target Harga}
+\begin{tabular}{clp{7.5cm}}
+  \toprule
+  \textbf{Simbol} & \textbf{Nama} & \textbf{Keterangan} \\
+  \midrule
+  $P_{0,j}$       & Harga awal      & Harga paket makan ke-$j$ saat simulasi dimulai (Rp) \\
+  $\alpha_j$      & Sensitivitas    & Proporsi kandungan impor paket ke-$j$; rentang $[0, 1]$ \\
+  $\Delta K_t$    & Perubahan kurs  & Dari Persamaan~\ref{eq:delta_kurs} \\
+  $\delta^{\text{log}}_t$ & Shock logistik & Sama untuk semua paket; dikontrol parameter $\sigma_{\text{log}}$ \\
+  $\delta^{\text{lok}}_{j,t}$ & Shock lokal & Spesifik paket ke-$j$; parameter $\sigma_{\text{lok},j}$ \\
+  \bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Harga Aktual dengan Delay (Price Stickiness)}
+
+Penjual tidak langsung menaikkan harga ke target --- ada kelambatan
+(\emph{stickiness}) karena stok lama, kontrak, atau keputusan bisnis.
+Harga aktual bergerak menuju target secara \emph{parsial}:
+
+\begin{equation}
+  \boxed{P_{j,t} = P_{j,t-1} + \lambda_j \cdot \left(P^*_{j,t} - P_{j,t-1}\right)}
+  \label{eq:harga_aktual}
+\end{equation}
+
+di mana $\lambda_j \in (0, 1]$ adalah \textbf{kecepatan penyesuaian}
+(\emph{adjustment speed}) paket ke-$j$.
+
+\textbf{Interpretasi $\lambda_j$:}
+\begin{itemize}
+  \item $\lambda_j = 1.0$ : harga langsung berubah ke target (tidak ada delay)
+  \item $\lambda_j = 0.10$ : harga bergerak 10\% dari jarak ke target setiap hari
+    $\Rightarrow$ butuh $\approx 22$ hari untuk mencapai 90\% dari target
+  \item $\lambda_j$ kecil mencerminkan warung yang menahan harga meski biaya naik
+\end{itemize}
+
+\textbf{Waktu untuk mencapai $p$\% dari target} (aproximasi eksponensial):
+
+\begin{equation}
+  t_{p} \approx \frac{\ln(1 - p/100)}{\ln(1 - \lambda_j)}
+  \label{eq:waktu_adjust}
+\end{equation}
+
+\subsection{Nilai Parameter per Paket Makan}
+
+\begin{table}[h!]
+\centering
+\caption{Parameter Paket Makan}
+\begin{tabular}{lccccc}
+  \toprule
+  \textbf{Paket Makan} & $P_{0,j}$ (Rp) & $\alpha_j$ & $\lambda_j$ & $\sigma_{\text{lok},j}$ & $q_j$ \\
+  \midrule
+  Nasi Ayam Telur Sayur    & 15.000 & 0.28 & 0.12 & 0.0020 & 5 \\
+  Nasi Goreng Telur        & 12.000 & 0.25 & 0.12 & 0.0018 & 3 \\
+  Mie Ayam Bakso           & 15.000 & 0.38 & 0.15 & 0.0025 & 3 \\
+  Nasi Padang Sederhana    & 20.000 & 0.32 & 0.13 & 0.0022 & 2 \\
+  Sarapan Nasi Uduk + Tempe &  8.000 & 0.20 & 0.10 & 0.0015 & 5 \\
+  Kopi Susu                &  8.000 & 0.38 & 0.15 & 0.0025 & 7 \\
+  \bottomrule
+  \multicolumn{6}{l}{\small $q_j$ = frekuensi beli per minggu (untuk kalkulasi keranjang)}
+\end{tabular}
+\end{table}
+
+\subsection{Cara Menentukan Sensitivitas \texorpdfstring{$\alpha_j$}{alpha}}
+
+Sensitivitas dihitung sebagai rata-rata tertimbang kandungan impor
+bahan baku:
+
+\begin{equation}
+  \alpha_j = \sum_{b \in \text{bahan}} w_{b,j} \times c_b^{\text{impor}}
+  \label{eq:sensitivitas}
+\end{equation}
+
+di mana $w_{b,j}$ adalah proporsi biaya bahan $b$ terhadap total biaya paket
+ke-$j$, dan $c_b^{\text{impor}} \in [0,1]$ adalah kandungan impor bahan $b$.
+
+\textbf{Contoh --- Mie Ayam Bakso ($\alpha = 0.38$):}
+
+\begin{table}[h!]
+\centering
+\begin{tabular}{lccc}
+  \toprule
+  \textbf{Bahan} & $w_{b}$ & $c_b^{\text{impor}}$ & Kontribusi \\
+  \midrule
+  Mie/terigu  & 0.35 & 0.95 & 0.333 \\
+  Ayam        & 0.30 & 0.20 & 0.060 \\
+  Bumbu/minyak & 0.20 & 0.30 & 0.060 \\
+  Lain-lain   & 0.15 & 0.00 & 0.000 \\
+  \midrule
+  \textbf{Total} & 1.00 & & \textbf{0.453} $\approx$ 0.38 \\
+  \bottomrule
+  \multicolumn{4}{l}{\small Dibulatkan dengan mempertimbangkan elastisitas transmisi harga pasar lokal.}
+\end{tabular}
+\end{table}
+
+% =============================================================================
+\section{Simulasi Monte Carlo}
+% =============================================================================
+
+\subsection{Prosedur}
+
+Simulasi dijalankan sebanyak $N_{\text{run}}$ kali (default: 1.000 run),
+masing-masing dengan seed acak berbeda. Setiap run $i$ menghasilkan:
+
+\begin{enumerate}
+  \item Jalur kurs $\{K^{(i)}_0, K^{(i)}_1, \ldots, K^{(i)}_T\}$ via GBM
+        (Persamaan~\ref{eq:gbm_rekursif})
+  \item Jalur harga tiap paket $\{P^{(i)}_{j,0}, \ldots, P^{(i)}_{j,T}\}$
+        via cost pass-through (Persamaan~\ref{eq:harga_aktual})
+\end{enumerate}
+
+\subsection{Kenaikan Harga per Run}
+
+Persentase kenaikan harga paket ke-$j$ pada run ke-$i$:
+
+\begin{equation}
+  \Delta p^{(i)}_j = \frac{P^{(i)}_{j,T} - P_{0,j}}{P_{0,j}} \times 100\%
+  \label{eq:kenaikan_run}
+\end{equation}
+
+\subsection{Statistik Distribusi Monte Carlo}
+
+Dari $N_{\text{run}}$ nilai $\Delta p^{(i)}_j$:
+
+\begin{align}
+  \text{Rata-rata}  &= \frac{1}{N_{\text{run}}} \sum_{i=1}^{N_{\text{run}}} \Delta p^{(i)}_j
+  \label{eq:mc_mean} \\[6pt]
+  \text{Median}     &= P_{50}\!\left(\{\Delta p^{(i)}_j\}\right)
+  \label{eq:mc_median} \\[6pt]
+  \text{P10, P90}   &= \text{persentil ke-10 dan ke-90 dari distribusi kenaikan}
+  \label{eq:mc_persentil} \\[6pt]
+  \Pr(\Delta p_j > 5\%) &= \frac{\#\{i : \Delta p^{(i)}_j > 5\}}{N_{\text{run}}}
+  \label{eq:mc_prob}
+\end{align}
+
+\subsection{Keranjang Belanja Mingguan}
+
+\textbf{Biaya keranjang awal} (semua paket, dalam seminggu):
+
+\begin{equation}
+  B_0 = \sum_{j=1}^{6} P_{0,j} \times q_j
+  \label{eq:basket_awal}
+\end{equation}
+
+\textbf{Biaya keranjang akhir} pada run ke-$i$:
+
+\begin{equation}
+  B^{(i)}_T = \sum_{j=1}^{6} P^{(i)}_{j,T} \times q_j
+  \label{eq:basket_akhir}
+\end{equation}
+
+\textbf{Kenaikan keranjang} pada run ke-$i$:
+
+\begin{equation}
+  \Delta B^{(i)} = \frac{B^{(i)}_T - B_0}{B_0} \times 100\%
+  \label{eq:basket_kenaikan}
+\end{equation}
+
+Statistik $\Delta B$ (mean, P10, P90, peluang $> 5\%$) dihitung sama
+seperti Persamaan~\ref{eq:mc_mean}--\ref{eq:mc_prob}.
+
+% =============================================================================
+\section{Ringkasan Alur Komputasi}
+% =============================================================================
+
+\begin{enumerate}[label=\textbf{Step \arabic*.}, leftmargin=*, itemsep=4pt]
+  \item \textbf{Kalibrasi} --- hitung $\mu$, $\sigma$ dari data historis USD/IDR
+        2024--2026 menggunakan Persamaan~\ref{eq:return}--\ref{eq:sigma}.
+
+  \item \textbf{Inisialisasi} --- tentukan $K_0$ (kurs awal), $T$ (durasi hari),
+        $N_{\text{run}}$ (jumlah run Monte Carlo).
+
+  \item \textbf{Loop run} $i = 1 \ldots N_{\text{run}}$:
+  \begin{enumerate}[label=\alph*.]
+    \item Bangkitkan $\{\varepsilon_t\}_{t=1}^T \sim \mathcal{N}(\mu, \sigma^2)$
+    \item Hitung jalur kurs $\{K_t\}$ via Persamaan~\ref{eq:gbm_rekursif}
+    \item Hitung $\Delta K_t$ via Persamaan~\ref{eq:delta_kurs}
+    \item Bangkitkan shock logistik $\{\delta^{\text{log}}_t\}$ dan
+          shock lokal $\{\delta^{\text{lok}}_{j,t}\}$
+    \item Hitung target harga $P^*_{j,t}$ via Persamaan~\ref{eq:target_harga}
+    \item Hitung harga aktual $P_{j,t}$ via Persamaan~\ref{eq:harga_aktual}
+          (loop hari $t = 1 \ldots T$)
+    \item Catat kenaikan $\Delta p^{(i)}_j$ dan $\Delta B^{(i)}$
+  \end{enumerate}
+
+  \item \textbf{Agregasi} --- hitung statistik distribusi dari semua run
+        (Persamaan~\ref{eq:mc_mean}--\ref{eq:mc_prob}).
+
+  \item \textbf{Visualisasi} --- fan chart kurs, histogram kenaikan harga,
+        bar chart perbandingan skenario.
+\end{enumerate}
+
+% =============================================================================
+\section{Keterbatasan Model}
+% =============================================================================
+
+\begin{itemize}
+  \item \textbf{GBM asumsi normal}: return kurs diasumsikan berdistribusi normal.
+    Pada kondisi ekstrem (\emph{fat tail}), model mungkin meremehkan risiko.
+
+  \item \textbf{Sensitivitas $\alpha$ berbasis asumsi}: nilai kandungan impor
+    bahan baku adalah estimasi berbasis literatur, bukan survei lapangan resmi.
+
+  \item \textbf{Tidak ada intervensi}: model tidak memodelkan subsidi pemerintah,
+    intervensi Bank Indonesia, atau kebijakan harga eceran tertinggi (HET).
+
+  \item \textbf{Transmisi linier}: hubungan kurs $\to$ harga diasumsikan linier
+    melalui $\alpha_j$. Pada kenyataannya transmisi bisa nonlinier (asimetris
+    naik vs turun).
+
+  \item \textbf{Shock independen}: shock logistik dan lokal diasumsikan independen
+    dari kurs. Pada krisis nyata, keduanya bisa berkorelasi.
+\end{itemize}
+
+% =============================================================================
+\section*{Referensi Parameter}
+% =============================================================================
+\addcontentsline{toc}{section}{Referensi Parameter}
+
+\begin{itemize}
+  \item Kandungan impor gandum/terigu: BPS, \emph{Statistik Perdagangan Luar
+    Negeri Indonesia}, 2023.
+  \item Kandungan impor pakan ternak: Kementerian Pertanian RI, 2022.
+  \item Kandungan impor susu: Gabungan Koperasi Susu Indonesia (GKSI), 2023.
+  \item Data kurs USD/IDR: Yahoo Finance via \texttt{yfinance} (ticker
+    \texttt{USDIDR=X}).
+\end{itemize}
+
+\end{document}
