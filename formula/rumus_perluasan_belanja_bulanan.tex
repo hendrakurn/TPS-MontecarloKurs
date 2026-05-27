@@ -1,0 +1,258 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[bahasa]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+
+\title{
+  \textbf{Formulasi Perluasan Model} \\[0.4em]
+  \large Dampak Pelemahan Rupiah terhadap Belanja Bulanan Rumah Tangga
+}
+\author{Pemodelan dan Simulasi Stokastik}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Tujuan Perluasan}
+
+Model awal menggunakan satu produk akhir berupa paket makan warung untuk
+menjelaskan mekanisme transmisi biaya dari kurs ke harga akhir.
+Perluasan model bertujuan mengangkat analisis ke tingkat yang lebih luas,
+yaitu \textbf{total belanja bulanan rumah tangga umum}.
+
+Model dibagi menjadi dua level:
+
+\begin{itemize}
+  \item \textbf{Level mikro}: paket makan warung per porsi
+  \item \textbf{Level makro}: keranjang belanja bulanan rumah tangga umum
+\end{itemize}
+
+\section{Model Kurs}
+
+Kurs harian dimodelkan sebagai proses stokastik diskret:
+
+\begin{equation}
+K_t = K_{t-1}(1 + \varepsilon_t)
+\end{equation}
+
+dengan:
+
+\begin{equation}
+\varepsilon_t \sim \mathcal{N}(\mu, \sigma^2)
+\end{equation}
+
+Perubahan kurs relatif terhadap awal simulasi:
+
+\begin{equation}
+\Delta K_t = \frac{K_t - K_0}{K_0}
+\end{equation}
+
+\section{Model Harga Komponen dan Item}
+
+Untuk setiap komponen atau item ke-$i$, target harga pada waktu $t$:
+
+\begin{equation}
+P^*_{i,t} = P_{0,i}
+\left(
+1 + \alpha_i \Delta K_t + \delta^{log}_t + \delta^{lok}_{i,t}
+\right)
+\end{equation}
+
+dengan:
+
+\begin{itemize}
+  \item $P_{0,i}$ = harga awal item
+  \item $\alpha_i$ = sensitivitas item terhadap kurs
+  \item $\delta^{log}_t$ = shock logistik bersama
+  \item $\delta^{lok}_{i,t}$ = shock lokal item ke-$i$
+\end{itemize}
+
+Shock logistik:
+
+\begin{equation}
+\delta^{log}_t \sim \mathcal{N}(0, \sigma_{log}^2)
+\end{equation}
+
+Shock lokal item:
+
+\begin{equation}
+\delta^{lok}_{i,t} \sim \mathcal{N}(0, \sigma_{lok,i}^2)
+\end{equation}
+
+Harga aktual bergerak menuju target dengan delay:
+
+\begin{equation}
+P_{i,t} = P_{i,t-1} + \lambda_i \left(P^*_{i,t} - P_{i,t-1}\right)
+\end{equation}
+
+dengan $\lambda_i \in (0, 1]$ sebagai \textit{adjustment speed}.
+
+\section{Model Mikro: Paket Makan Warung}
+
+Produk akhir mikro adalah paket makan warung per porsi:
+
+\begin{equation}
+H^{paket}_t = C^{nasi}_t + C^{ayam}_t + C^{tempe}_t + C^{sambal}_t + m
+\end{equation}
+
+dengan:
+
+\begin{itemize}
+  \item $C^{nasi}_t$ = biaya nasi per porsi
+  \item $C^{ayam}_t$ = biaya ayam per porsi
+  \item $C^{tempe}_t$ = biaya tempe per porsi
+  \item $C^{sambal}_t$ = biaya sambal per porsi
+  \item $m$ = markup sederhana penjual
+\end{itemize}
+
+Biaya sambal didefinisikan sebagai:
+
+\begin{equation}
+C^{sambal}_t = C^{cabai}_t + C^{minyak}_t + C^{bumbu}_t
+\end{equation}
+
+Jika takaran per porsi dipakai, maka biaya komponen dapat ditulis:
+
+\begin{equation}
+C_{i,t} = q^{paket}_i \cdot P_{i,t}
+\end{equation}
+
+dengan $q^{paket}_i$ sebagai jumlah item $i$ per porsi.
+
+\section{Model Makro: Keranjang Belanja Bulanan}
+
+Keranjang belanja bulanan rumah tangga umum dihitung dari penjumlahan item:
+
+\begin{equation}
+B_t = \sum_{i=1}^{N} q^{bulan}_i \cdot P_{i,t}
+\end{equation}
+
+dengan:
+
+\begin{itemize}
+  \item $B_t$ = total belanja bulanan pada waktu $t$
+  \item $q^{bulan}_i$ = kuantitas item $i$ yang dibeli per bulan
+  \item $P_{i,t}$ = harga item $i$ pada waktu $t$
+\end{itemize}
+
+Belanja bulanan awal:
+
+\begin{equation}
+B_0 = \sum_{i=1}^{N} q^{bulan}_i \cdot P_{0,i}
+\end{equation}
+
+Kenaikan absolut belanja bulanan:
+
+\begin{equation}
+\Delta B_t = B_t - B_0
+\end{equation}
+
+Kenaikan persentase belanja bulanan:
+
+\begin{equation}
+g_t = \frac{B_t - B_0}{B_0} \times 100\%
+\end{equation}
+
+\section{Estimasi Sensitivitas dan Delay}
+
+Sensitivitas item terhadap kurs dapat diestimasi dengan regresi sederhana:
+
+\begin{equation}
+r^{harga}_{i,t} = a_i + \beta_i r^{kurs}_t
+\end{equation}
+
+dengan:
+
+\begin{itemize}
+  \item $r^{harga}_{i,t}$ = return harga item $i$
+  \item $r^{kurs}_t$ = return kurs
+  \item $\beta_i$ = estimasi sensitivitas item
+\end{itemize}
+
+Delay respons dapat diestimasi dengan model lag:
+
+\begin{equation}
+r^{harga}_{i,t} =
+\beta_{i,0} r^{kurs}_t +
+\beta_{i,1} r^{kurs}_{t-1} +
+\beta_{i,2} r^{kurs}_{t-2}
+\end{equation}
+
+Interpretasi:
+
+\begin{itemize}
+  \item pengaruh dominan pada $t$ menunjukkan respons cepat
+  \item pengaruh dominan pada $t-1$ atau $t-2$ menunjukkan delay
+\end{itemize}
+
+\section{Monte Carlo}
+
+Simulasi dijalankan sebanyak $M$ kali:
+
+\begin{equation}
+m = 1, 2, \ldots, M
+\end{equation}
+
+Untuk setiap run, dihasilkan:
+
+\begin{itemize}
+  \item jalur kurs $\{K_t^{(m)}\}$
+  \item jalur harga item $\{P_{i,t}^{(m)}\}$
+  \item harga paket makan $\{H^{paket,(m)}_t\}$
+  \item belanja bulanan akhir $B_T^{(m)}$
+\end{itemize}
+
+Rata-rata belanja akhir:
+
+\begin{equation}
+\bar{B}_T = \frac{1}{M} \sum_{m=1}^{M} B_T^{(m)}
+\end{equation}
+
+Rata-rata kenaikan persentase:
+
+\begin{equation}
+\bar{g}_T = \frac{1}{M} \sum_{m=1}^{M}
+\left(
+\frac{B_T^{(m)} - B_0}{B_0} \times 100\%
+\right)
+\end{equation}
+
+\section{Interpretasi Output}
+
+Output mikro:
+
+\begin{itemize}
+  \item harga paket makan per porsi
+  \item komponen paling sensitif
+  \item komponen paling volatil
+\end{itemize}
+
+Output makro:
+
+\begin{itemize}
+  \item total belanja bulanan awal dan akhir
+  \item kenaikan rupiah per bulan
+  \item kenaikan persentase per bulan
+  \item distribusi hasil Monte Carlo
+\end{itemize}
+
+Pesan utama model:
+
+\begin{quote}
+Perubahan kurs tidak hanya memengaruhi satu produk secara terpisah, tetapi
+dapat terkumpul menjadi perubahan total belanja rumah tangga per bulan melalui
+banyak item yang merespons dengan kecepatan dan sensitivitas berbeda.
+\end{quote}
+
+\end{document}
