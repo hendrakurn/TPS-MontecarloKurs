@@ -2,8 +2,8 @@ import pandas as pd
 import os
 import re
 
-long = pd.read_csv('data/harga_pangan_long.csv')
-ring = pd.read_csv('data/harga_pangan_ringkasan.csv')
+long = pd.read_csv('data/datamentah/harga_pangan_long.csv')
+ring = pd.read_csv('data/datamentah/harga_pangan_ringkasan.csv')
 
 def slugify(name):
     name = name.lower().strip()

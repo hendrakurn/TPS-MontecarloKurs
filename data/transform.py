@@ -11,7 +11,7 @@ from pathlib import Path
 from datetime import datetime
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
-BASE_DIR = Path("/home/hendra/Documents/TPS/finalProjek/data")
+BASE_DIR = Path("/home/hendra/Documents/TPS/finalProjek/data/datamentah")
 INPUT_FILE = BASE_DIR / "Tabel Harga Berdasarkan Daerah - Sheet.csv"
 OUTPUT_LONG = BASE_DIR / "harga_pangan_long.csv"
 OUTPUT_RINGKASAN = BASE_DIR / "harga_pangan_ringkasan.csv"
